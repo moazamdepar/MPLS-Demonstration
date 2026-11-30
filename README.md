@@ -7,6 +7,13 @@
 
 An interactive network simulator that compares traditional IP routing (hop-by-hop longest prefix match) with MPLS (Multi-Protocol Label Switching) — with a Flask dashboard for step-by-step packet playback.
 
+## Contributors
+
+| Name | Roll number |
+|---|---|
+| Madni Moazam | 24K-0868 |
+| Muhammad Yaseen | 24K-0877 |
+
 ## Features
 
 | Area | What it does |

@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MPLS Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#F2F4F8;--surface:#FFFFFF;--surface-2:#F6F8FB;
+  --ink:#0F1A2E;--ink-2:#4A5569;--ink-3:#707C91;
+  --line:#E2E7EF;--line-2:#C9D1DF;
+  --blue:#004582;--blue-soft:#E6F0FC;--blue-ink:#003260;
+  --orange:#eb6834;--orange-soft:#FDEBE3;--orange-ink:#A8431A;
+  --green:#1baf7a;--green-soft:#DFF5EC;--green-ink:#0E7A53;
+  --red:#D92D20;--red-soft:#FDE8E6;--red-ink:#B42318;
+  --violet:#5B4FD6;--violet-soft:#ECEAFB;--violet-ink:#4338B5;
+  --tag-ip:#004582;
+  --dot:#D3DAE6;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 4px 16px rgba(16,24,40,.05);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0D1321;--surface:#1D2D44;--surface-2:#142033;
+    --ink:#F0EBD8;--ink-2:#748CAB;--ink-3:#5E7596;
+    --line:#283D5C;--line-2:#3E567A;
+    --blue:#004582;--blue-soft:#102540;--blue-ink:#8DBBF5;
+    --orange:#d95926;--orange-soft:#3A2118;--orange-ink:#F2A07E;
+    --green:#199e70;--green-soft:#0F2F26;--green-ink:#6FD6AE;
+    --red:#E66767;--red-soft:#3A1B1B;--red-ink:#F4A3A0;
+    --violet:#748CAB;--violet-soft:#1C2638;--violet-ink:#C6D4E6;
+    --tag-ip:#004582;
+    --dot:#283D5C;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0D1321;--surface:#1D2D44;--surface-2:#142033;
+  --ink:#F0EBD8;--ink-2:#748CAB;--ink-3:#5E7596;
+  --line:#283D5C;--line-2:#3E567A;
+  --blue:#004582;--blue-soft:#102540;--blue-ink:#8DBBF5;
+  --orange:#d95926;--orange-soft:#3A2118;--orange-ink:#F2A07E;
+  --green:#199e70;--green-soft:#0F2F26;--green-ink:#6FD6AE;
+  --red:#E66767;--red-soft:#3A1B1B;--red-ink:#F4A3A0;
+  --violet:#748CAB;--violet-soft:#1C2638;--violet-ink:#C6D4E6;
+  --tag-ip:#004582;
+  --dot:#283D5C;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.mono,code,td.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+button{font:inherit;color:inherit}
+
+/* top bar */
+.topbar{display:flex;align-items:center;gap:20px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand svg{flex:none}
+.brand h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+.brand p{margin:0;font-size:12px;color:var(--ink-3);line-height:1.2}
+.spacer{flex:1}
+.kpis{display:flex;gap:6px}
+.kpi{display:flex;align-items:baseline;gap:6px;padding:6px 12px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line)}
+.kpi b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--ink-3)}
+.icon-btn{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:6px;border:1px solid var(--line);background:var(--surface);cursor:pointer;color:var(--ink-2)}
+.icon-btn:hover{background:var(--surface-2);color:var(--ink)}
+
+/* layout */
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;padding:16px 20px 28px;max-width:1680px;margin:0 auto}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);min-width:0}
+.card-h{display:flex;align-items:center;gap:10px;padding:14px 16px 0;flex-wrap:wrap}
+.card-h h2{margin:0;font-size:15px;font-weight:650;letter-spacing:-.005em}
+.card-h .sub{font-size:12.5px;color:var(--ink-3)}
+.card-b{padding:14px 16px 16px}
+.hint{font-size:12.5px;color:var(--ink-3);margin:0}
+
+/* topology */
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-left:auto;font-size:12.5px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:18px;height:0;border-top:3px solid var(--line-2);border-radius:2px}
+.sw.path{border-color:var(--blue)}
+.sw.fail{border-top:3px dashed var(--red)}
+.canvas-wrap{position:relative;margin:12px 16px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background-color:var(--surface-2);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:18px 18px}
+#net{height:500px}
+.canvas-tools{position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:2}
+.pill-btn{padding:5px 11px;border-radius:6px;border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:500;cursor:pointer;color:var(--ink-2)}
+.pill-btn:hover{color:var(--ink);border-color:var(--line-2)}
+.canvas-hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--ink-3);background:color-mix(in srgb,var(--surface) 85%,transparent);padding:3px 9px;border-radius:6px;pointer-events:none}
+.failed-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px 14px;font-size:12.5px;color:var(--ink-3);min-height:46px}
+.chip-x{display:inline-flex;align-items:center;gap:6px;padding:3px 6px 3px 10px;border-radius:6px;background:var(--red-soft);color:var(--red-ink);border:1px solid transparent;font-weight:500;cursor:pointer;font-size:12.5px}
+.chip-x:hover{border-color:var(--red)}
+.chip-x i{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;background:var(--red);color:#fff;font-size:11px;line-height:1}
+
+/* tabs */
+.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{appearance:none;background:none;border:0;padding:12px 12px 11px;font-weight:500;color:var(--ink-3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--blue);font-weight:600}
+.panel{display:none;padding:14px 16px 16px}
+.panel.on{display:block}
+.empty{padding:22px 12px;text-align:center;color:var(--ink-3);font-size:13.5px;border:1px dashed var(--line-2);border-radius:6px;background:var(--surface-2)}
+.empty b{display:block;color:var(--ink-2);margin-bottom:2px;font-weight:600}
+
+/* tables */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{padding:8px 12px;text-align:left;font-weight:600;font-size:12px;color:var(--ink-3);background:var(--surface-2);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.mono{font-size:12.5px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr{transition:background .15s,opacity .2s}
+tr.pending{opacity:.38}
+tr.active{background:var(--blue-soft);opacity:1}
+tr.active td:first-child{box-shadow:inset 3px 0 0 var(--blue)}
+.cap{font-size:12.5px;color:var(--ink-3);margin:10px 2px 0}
+
+/* badges + tags */
+.badge{display:inline-block;padding:2px 8px;border-radius:5px;font-size:12px;font-weight:600;line-height:1.5}
+.b-push{background:var(--blue-soft);color:var(--blue-ink)}
+.b-swap{background:var(--violet-soft);color:var(--violet-ink)}
+.b-pop{background:var(--orange-soft);color:var(--orange-ink)}
+.b-ip{background:var(--surface-2);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+.b-ok{background:var(--green-soft);color:var(--green-ink)}
+.b-bad{background:var(--red-soft);color:var(--red-ink)}
+.b-label{background:var(--green-soft);color:var(--green-ink)}
+.tag{display:inline-block;position:relative;padding:1px 8px 1px 15px;background:var(--violet-soft);color:var(--violet-ink);font:600 12px "JetBrains Mono",monospace;clip-path:polygon(7px 0,100% 0,100% 100%,7px 100%,0 50%);border-radius:0 4px 4px 0}
+.tag::before{content:"";position:absolute;left:6px;top:50%;width:3px;height:3px;margin-top:-1.5px;border-radius:50%;background:var(--surface)}
+.tag.null{background:var(--orange-soft);color:var(--orange-ink)}
+.dash{color:var(--ink-3)}
+
+/* controls */
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label,.lbl{font-size:12.5px;font-weight:500;color:var(--ink-2)}
+select,input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:6px;padding:8px 10px;min-width:0;width:100%}
+select:hover,input:hover{border-color:var(--ink-3)}
+.route{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end}
+.swap{width:36px;height:36px;border-radius:6px;border:1px solid var(--line-2);background:var(--surface);cursor:pointer;color:var(--ink-2);display:grid;place-items:center}
+.swap:hover{background:var(--surface-2);color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.seg{display:inline-flex;padding:3px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);width:100%}
+.seg button{flex:1;appearance:none;border:0;background:none;padding:6px 10px;border-radius:5px;font-weight:500;color:var(--ink-3);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.12),0 0 0 1px var(--line)}
+.btns{display:flex;gap:8px;margin-top:14px}
+.btn{appearance:none;border:1px solid var(--line-2);background:var(--surface);padding:9px 14px;border-radius:6px;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{flex:1;background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(1px)}
+
+/* result */
+.result{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.res-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.path{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:10px 0 2px}
+.path span.n{padding:1px 8px;border-radius:5px;background:var(--surface-2);border:1px solid var(--line);font-weight:600;font-size:12.5px}
+.path svg{color:var(--ink-3)}
+.bars{margin-top:12px;display:grid;gap:8px}
+.bar-row{display:grid;grid-template-columns:128px 1fr 22px;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
+.bar-track{height:10px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;min-width:4px;transition:width .4s}
+.bar-row b{font-variant-numeric:tabular-nums;color:var(--ink);text-align:right}
+
+/* stats */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.tile{padding:10px 12px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line)}
+.tile b{display:block;font-size:22px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.2}
+.tile span{font-size:12.5px;color:var(--ink-3)}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto}
+.ax{fill:var(--ink-3);font:11px Figtree,sans-serif}
+.axt{fill:var(--ink-2);font:12px Figtree,sans-serif}
+.grid-l{stroke:var(--line);stroke-width:1}
+.hit{fill:transparent}
+.hit:hover{fill:color-mix(in srgb,var(--ink) 5%,transparent)}
+.cl{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2);margin-top:6px}
+.cl span{display:inline-flex;align-items:center;gap:6px}
+.cl i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:6px;font-size:12.5px;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.25);transform:translate(-50%,-100%);white-space:nowrap;z-index:5;opacity:0;transition:opacity .1s}
+.tip.on{opacity:1}
+.tip b{font-weight:600}
+.tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+details.fold{margin-top:12px}
+details.fold summary{cursor:pointer;font-weight:500;color:var(--ink-2);font-size:13px}
+
+/* router panel */
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.rhead{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.rhead b{font-size:18px;letter-spacing:-.01em}
+.rhead code{color:var(--ink-3);font-size:12.5px}
+.subtabs{display:flex;gap:6px;margin:0 0 10px}
+.subtabs button{padding:4px 11px;border-radius:6px;border:1px solid var(--line);background:var(--surface);font-weight:500;font-size:12.5px;color:var(--ink-3);cursor:pointer}
+.subtabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* generate */
+details.gen summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 16px;cursor:pointer;font-weight:650;font-size:15px}
+details.gen summary::-webkit-details-marker{display:none}
+details.gen summary .chev{margin-left:auto;transition:transform .2s;color:var(--ink-3)}
+details.gen[open] summary .chev{transform:rotate(180deg)}
+details.gen .card-b{padding-top:0}
+
+/* log */
+#log{height:150px;overflow:auto;padding:10px 12px;font:12px/1.65 "JetBrains Mono",monospace;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;margin:12px 16px 16px;color:#22c55e}
+#log div{display:flex;gap:10px}
+#log time{color:#16a34a;flex:none}
+#log span{color:#4ade80}
+#log .ok{color:#4ade80}
+#log .warn{color:#86efac}
+#log .err{color:#fca5a5}
+#log .info{color:#22c55e}
+
+/* toast */
+#toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:50}
+.toast{max-width:360px;padding:10px 14px;border-radius:11px;background:var(--ink);color:var(--bg);font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.25);border-left:4px solid var(--blue);animation:tin .2s ease-out}
+.toast.err{border-left-color:var(--red)}
+.toast.ok{border-left-color:var(--green)}
+@keyframes tin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.sw.te{border-top:3px solid var(--orange)}
+.shim{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:stretch}
+.shim .box{border-radius:6px;padding:6px 10px;min-width:78px;border:1px solid var(--line)}
+.shim .box b{display:block;font-family:"JetBrains Mono",monospace;font-size:16px;letter-spacing:-.02em}
+.shim .box span{font-size:11px;color:var(--ink-3)}
+.shim .l{background:var(--violet-soft)}
+.shim .t{background:var(--orange-soft)}
+.shim .s{background:var(--green-soft)}
+.shim .tt{background:var(--blue-soft)}
+.shim .note{align-self:center;font-size:12.5px;color:var(--ink-3)}
+.step-hint{font-size:12.5px;color:var(--ink-3);margin:8px 0 0}
+@media (max-width:1100px){
+  main{grid-template-columns:1fr}
+  .kpis{display:none}
+}
+@media (max-width:560px){
+  main{padding:12px}
+  #net{height:380px}
+  .tiles{grid-template-columns:1fr}
+  .legend{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="var(--blue)"/><path d="M12 9h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H12l-5-8z" fill="#fff" opacity=".95"/><circle cx="12.5" cy="17" r="1.8" fill="var(--blue)"/><path d="M17 14h5M17 17h5M17 20h3" stroke="var(--blue)" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <div><h1>MPLS Simulator</h1><p>Label switching, one hop at a time</p></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="kpis" aria-label="Network summary">
+    <div class="kpi"><b id="k-routers">-</b><span>routers</span></div>
+    <div class="kpi"><b id="k-links">-</b><span>active links</span></div>
+    <div class="kpi"><b id="k-ldp">-</b><span>LDP messages</span></div>
+  </div>
+  <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" aria-label="Switch light or dark theme" title="Switch theme">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </button>
+</header>
+
+<main>
+<div class="col">
+
+  <section class="card" aria-labelledby="h-net">
+    <div class="card-h">
+      <h2 id="h-net">Network</h2>
+      <div class="legend">
+        <span><i class="sw"></i>Link (number is cost)</span>
+        <span><i class="sw path"></i>Packet path</span>
+        <span><i class="sw te"></i>Explicit LSP</span>
+        <span><i class="sw fail"></i>Failed link</span>
+      </div>
+    </div>
+    <div class="canvas-wrap">
+      <div class="canvas-tools">
+        <button class="pill-btn" onclick="fitView()">Fit to view</button>
+        <button class="pill-btn" onclick="clearRun()">Clear path</button>
+      </div>
+      <div id="net"></div>
+      <div class="canvas-hint">Click a router to inspect it. Click a link to fail or restore it. Drag to rearrange.</div>
+    </div>
+    <div class="failed-row" id="failedRow"></div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" role="tablist" aria-label="Results">
+      <button class="tab" role="tab" id="tab-trace" aria-selected="true" onclick="setTab('trace')">Hop-by-hop trace</button>
+      <button class="tab" role="tab" id="tab-stats" aria-selected="false" onclick="setTab('stats')">Lookups for this network</button>
+      <button class="tab" role="tab" id="tab-ttl" aria-selected="false" onclick="setTab('ttl')">TTL and traceroute</button>
+      <button class="tab" role="tab" id="tab-time" aria-selected="false" onclick="setTab('time')">Failure timeline</button>
+    </div>
+
+    <div class="panel on" id="p-trace" role="tabpanel">
+      <div id="shim" class="shim"><span class="note">The 32-bit shim header appears here as the packet moves: Label (20), TC (3), S (1), TTL (8).</span></div>
+      <div id="trace"><div class="empty"><b>No packet sent yet</b>Choose a source and destination, then press Send packet.</div></div>
+      <p class="cap" id="traceCap" hidden>A label lookup is an exact match on a short number. An IP lookup is a longest-prefix match on the full address, which is the slower job MPLS avoids in the middle of the path.</p>
+    </div>
+
+    <div class="panel" id="p-stats" role="tabpanel">
+      <div class="tiles" id="tiles"></div>
+      <p class="hint" id="statsinfo"></p>
+      <div class="chart" id="statschart"></div>
+      <details class="fold"><summary>Show exact numbers</summary><div id="statstable" style="margin-top:10px"></div></details>
+    </div>
+
+    <div class="panel" id="p-ttl" role="tabpanel">
+      <p class="hint" style="margin-bottom:12px">Every router lowers a packet's TTL by 1. A router that would lower it to 0 drops the packet and reports back. Traceroute sends probes with TTL 1, 2, 3 and so on, so each probe dies one router further and the path appears.</p>
+      <div id="ttlout"><div class="empty"><b>No traceroute yet</b>Press Traceroute in the Send a packet card.</div></div>
+    </div>
+    <div class="panel" id="p-time" role="tabpanel">
+      <p class="hint" style="margin-bottom:12px">Each fail or restore re-runs Dijkstra and LDP. The row records how many LDP messages that took, and the path between the From and To routers before and after.</p>
+      <div id="timeline"><div class="empty"><b>No link changes yet</b>Click a link in the diagram to fail it. Click it again, or the red chip, to restore it.</div></div>
+    </div>
+  </section>
+
+</div>
+
+<div class="col">
+
+  <section class="card" aria-labelledby="h-send">
+    <div class="card-h"><h2 id="h-send">Send a packet</h2></div>
+    <div class="card-b">
+      <div class="route">
+        <div class="field"><label for="src">From</label><select id="src"></select></div>
+        <button class="swap" onclick="swapEnds()" aria-label="Swap source and destination" title="Swap">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>
+        </button>
+        <div class="field"><label for="dst">To</label><select id="dst"></select></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><span class="lbl">Forwarding mode</span>
+          <div class="seg" id="modeSeg"><button aria-pressed="true" data-v="mpls" onclick="setSeg('modeSeg',this)">MPLS</button><button aria-pressed="false" data-v="ip" onclick="setSeg('modeSeg',this)">Plain IP</button><button aria-pressed="false" data-v="vpn" onclick="setSeg('modeSeg',this)">L3VPN</button></div>
+        </div>
+        <div class="field"><label for="ttl">Starting TTL</label><input id="ttl" type="number" min="1" max="255" value="64"></div>
+      </div>
+      <div class="grid2" style="margin-top:10px" id="vpnRow" hidden>
+        <div class="field" style="grid-column:1/-1"><label for="vrfSel">Customer VRF (Multi-Tenant Overlapping Subnet)</label>
+          <select id="vrfSel">
+            <option value="RED">Customer RED (Subnet 192.168.2.0/24)</option>
+            <option value="BLUE">Customer BLUE (Subnet 192.168.2.0/24 Overlapping)</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:10px">
+        <div class="field" style="grid-column:1/-1"><label for="tcSel">Traffic class (QoS / EXP)</label>
+          <select id="tcSel">
+            <option value="BEST_EFFORT">Best Effort (EXP 0 - BE)</option>
+            <option value="VIDEO">Video Streaming (EXP 4 - AF41)</option>
+            <option value="VOICE">Voice / VoIP (EXP 5 - EF Strict Priority)</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:10px">
+        <div class="field" style="grid-column:1/-1"><span class="lbl">Animation</span>
+          <div class="seg" id="playSeg"><button aria-pressed="true" data-v="play" onclick="setSeg('playSeg',this)">Play</button><button aria-pressed="false" data-v="step" onclick="setSeg('playSeg',this)">Step</button></div>
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:10px">
+        <div class="field" style="grid-column:1/-1"><span class="lbl">Animation speed</span>
+          <div class="seg" id="speedSeg"><button aria-pressed="false" data-v="0.5" onclick="setSeg('speedSeg',this)">Slow</button><button aria-pressed="true" data-v="1" onclick="setSeg('speedSeg',this)">Normal</button><button aria-pressed="false" data-v="2.5" onclick="setSeg('speedSeg',this)">Fast</button></div>
+        </div>
+      </div>
+      <div class="btns">
+        <button class="btn primary" onclick="sendPacket()">Send packet</button>
+        <button class="btn" onclick="runTraceroute()">Traceroute</button>
+      </div>
+      <div class="btns" id="stepBtns" hidden>
+        <button class="btn" onclick="stepHop(-1)">Back</button>
+        <button class="btn primary" onclick="stepHop(1)">Next</button>
+      </div>
+      <p class="step-hint" id="stepHint" hidden>Step mode. Next and Back walk one hop. Space is Next, Shift+Space is Back. Enter sends.</p>
+      <div class="result" id="result" hidden>
+        <div class="res-top" id="resTop"></div>
+        <div class="path" id="resPath"></div>
+        <div class="bars" id="cmp"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-te">
+    <div class="card-h"><h2 id="h-te">Traffic Engineering &amp; RSVP-TE</h2></div>
+    <div class="card-b">
+      <div class="field">
+        <label for="tepath">Explicit Route Object (ERO) / Hops</label>
+        <input id="tepath" type="text" placeholder="R1-R5-R6-R4 (leave blank for automatic CSPF)" spellcheck="false">
+      </div>
+      <div class="grid2" style="margin-top:8px">
+        <div class="field"><label for="rsvpBw">Bandwidth (Mbps)</label><input id="rsvpBw" type="number" min="1" max="100" value="20"></div>
+        <div class="field"><label for="rsvpId">Tunnel ID</label><input id="rsvpId" type="number" min="100" max="999" value="101"></div>
+      </div>
+      <div class="btns">
+        <button class="btn primary" onclick="signalRsvp()">Signal RSVP-TE (CSPF)</button>
+        <button class="btn" onclick="setTe()">Force manual path</button>
+        <button class="btn" onclick="clearTe()">Clear tunnels</button>
+      </div>
+      <p class="hint" id="teinfo" style="margin-top:8px">An explicit LSP or RSVP tunnel overrides default shortest-path routing for MPLS traffic.</p>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-rt">
+    <div class="card-h"><h2 id="h-rt">Router tables</h2></div>
+    <div class="card-b" id="tables"><div class="empty"><b>Pick a router</b>Click any router in the network to see its routing table, label table and ingress table.</div></div>
+  </section>
+
+  <section class="card">
+    <details class="gen" id="gen">
+      <summary>Generate a network
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="grid2" style="margin-top:0">
+          <div class="field"><label for="nr">Routers</label><input id="nr" type="number" min="2" max="20" value="6" onchange="syncLinks()"></div>
+          <div class="field"><label for="nl">Links</label><input id="nl" type="number" min="1" value="8"></div>
+          <div class="field" style="grid-column:1/-1"><label for="seed">Seed (optional)</label><input id="seed" type="text" placeholder="random"></div>
+        </div>
+        <p class="hint" id="hint" style="margin-top:10px"></p>
+        <div class="btns">
+          <button class="btn primary" onclick="generate()">Generate network</button>
+          <button class="btn" onclick="resetNet()">Sample network</button>
+        </div>
+        <div class="field" style="margin-top:14px"><label for="loadn">Load test, random packets</label><input id="loadn" type="number" min="1" max="500" value="40"></div>
+        <div class="btns"><button class="btn" onclick="runLoad()">Run load test</button></div>
+        <div id="loadout" style="margin-top:10px"></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="h-log">
+    <div class="card-h"><h2 id="h-log">Event log</h2></div>
+    <div id="log" role="log" aria-live="polite"></div>
+  </section>
+
+</div>
+</main>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+let nodes,edges,topo,network,runId=0,token=null,selected=null,lastStats=null,routerCache=null,subtab='routing',play=null
+const $=id=>document.getElementById(id)
+const ARROW='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
+
+/* ---------- theme ---------- */
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function isDark(){
+  const a=document.documentElement.getAttribute('data-theme')
+  return a?a==='dark':matchMedia('(prefers-color-scheme: dark)').matches
+}
+function toggleTheme(){
+  const next=isDark()?'light':'dark'
+  document.documentElement.setAttribute('data-theme',next)
+  try{localStorage.setItem('mpls-theme',next)}catch(e){}
+  restyle()
+}
+try{const t=localStorage.getItem('mpls-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(!document.documentElement.getAttribute('data-theme'))restyle()})
+function restyle(){
+  if(!nodes)return
+  nodes.update(topo.nodes.map(n=>({id:n.id,...nodeStyle(n.id===selected?'selected':'idle')})))
+  edges.update(topo.edges.map(e=>edgeData(e)))
+  if(lastStats)drawStats(lastStats)
+  network.redraw()
+}
+
+/* ---------- small helpers ---------- */
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function toast(msg,type){
+  const t=document.createElement('div');t.className='toast '+(type||'');t.textContent=msg
+  $('toasts').appendChild(t);setTimeout(()=>t.remove(),4200)
+}
+function log(text,type){
+  const d=$('log'),row=document.createElement('div')
+  const now=new Date(),p=n=>String(n).padStart(2,'0')
+  const tm=document.createElement('time');tm.textContent=p(now.getHours())+':'+p(now.getMinutes())+':'+p(now.getSeconds())
+  const sp=document.createElement('span');sp.className=type||'info';sp.textContent=text
+  row.append(tm,sp);d.appendChild(row);d.scrollTop=d.scrollHeight
+}
+async function api(url,body){
+  const opts=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined
+  try{const r=await fetch(url,opts);return await r.json()}
+  catch(e){toast('Cannot reach the simulator server. Is dashboard/app.py running?','err');return {error:'Server not reachable'}}
+}
+function fail(msg){toast(msg,'err');log(msg,'err')}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+function edgeId(a,b){return [a,b].sort().join('-')}
+function edgeCost(id){return topo.edges.find(e=>edgeId(e.from,e.to)===id).cost}
+function speed(){return parseFloat(document.querySelector('#speedSeg [aria-pressed="true"]').dataset.v)}
+function mode(){return document.querySelector('#modeSeg [aria-pressed="true"]').dataset.v}
+function setSeg(id,btn){
+  document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b===btn))
+  if(id==='modeSeg'&&$('vpnRow')){
+    $('vpnRow').hidden = (btn.dataset.v !== 'vpn')
+  }
+}
+function setTab(name){
+  ['trace','stats','ttl','time'].forEach(t=>{
+    $('tab-'+t).setAttribute('aria-selected',t===name)
+    $('p-'+t).classList.toggle('on',t===name)
+  })
+  if(name==='stats'&&lastStats)drawStats(lastStats)
+}
+function stepping(){return document.querySelector('#playSeg [aria-pressed="true"]').dataset.v==='step'}
+function swapEnds(){const a=$('src').value;$('src').value=$('dst').value;$('dst').value=a}
+function tbl(h,rows,numCols){
+  numCols=numCols||[]
+  return '<div class="tbl-wrap"><table><thead><tr>'+h.map((x,i)=>'<th'+(numCols.includes(i)?' class="num"':'')+'>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr'+(r.id?' id="'+r.id+'"':'')+(r.cls?' class="'+r.cls+'"':'')+'>'+r.cells.map((c,i)=>'<td'+(numCols.includes(i)?' class="num"':'')+'>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+}
+const R=(cells,o)=>Object.assign({cells},o||{})
+function tag(l){
+  if(l===null||l===undefined)return '<span class="dash">-</span>'
+  return '<span class="tag'+(l===3?' null':'')+'"'+(l===3?' title="Implicit null: pop before sending"':'')+'>'+l+'</span>'
+}
+function act(a){
+  const map={push:'b-push',swap:'b-swap',pop:'b-pop','ip-forward':'b-ip',none:'b-ip',deliver:'b-ok','ttl-expired':'b-bad'}
+  return '<span class="badge '+(map[a]||'b-ip')+'">'+a+'</span>'
+}
+function lk(l){
+  if(!l)return '<span class="badge b-ip">lookup</span>'
+  return '<span class="badge '+(l==='LABEL'?'b-label':'b-ip')+'">'+String(l).toLowerCase()+'</span>'
+}
+
+/* ---------- network drawing ---------- */
+function nodeStyle(kind){
+  const m={
+    idle:{b:css('--surface'),bd:css('--line-2'),f:css('--ink'),w:1.5},
+    selected:{b:css('--violet-soft'),bd:css('--violet'),f:css('--ink'),w:3},
+    visited:{b:css('--blue-soft'),bd:css('--blue'),f:css('--ink'),w:2},
+    active:{b:css('--blue'),bd:css('--blue-ink'),f:'#ffffff',w:3},
+    good:{b:css('--green-soft'),bd:css('--green'),f:css('--ink'),w:3},
+    bad:{b:css('--red-soft'),bd:css('--red'),f:css('--ink'),w:3}
+  }[kind]
+  return {color:{background:m.b,border:m.bd,highlight:{background:m.b,border:m.bd},hover:{background:m.b,border:m.bd}},borderWidth:m.w,font:{multi:'html',color:m.f,face:'Figtree,system-ui,Arial,sans-serif',size:15,bold:{face:'Figtree,system-ui,Arial,sans-serif',size:17,color:m.f,mod:'bold'},mono:{face:'JetBrains Mono,Menlo,Consolas,monospace',size:11,color:kind==='active'?'#dbe7ff':css('--ink-3')}}}
+}
+function setNode(id,kind){nodes.update({id,...nodeStyle(kind)})}
+function edgeData(e,over){
+  const id=edgeId(e.from,e.to)
+  const base={id,from:e.from,to:e.to,label:String(e.cost),smooth:false,
+    color:{color:e.failed?css('--red'):css('--line-2'),highlight:css('--blue'),hover:css('--ink-3')},
+    dashes:e.failed?[7,6]:false,width:e.failed?2.5:2.5,
+    font:{face:'JetBrains Mono,Menlo,Consolas,monospace',size:12,color:e.failed?css('--red-ink'):css('--ink-2'),background:css('--surface'),strokeWidth:0,align:'horizontal'}}
+  return Object.assign(base,over||{})
+}
+const SAMPLE_POS={R1:[0,0],R2:[250,0],R3:[500,0],R4:[750,0],R5:[125,190],R6:[625,190]}
+function isSample(t){return t.nodes.length===6&&t.edges.length===8&&t.nodes.every(n=>SAMPLE_POS[n.id])&&t.edges.some(e=>edgeId(e.from,e.to)==='R2-R5'&&e.cost===3)}
+function draw(t){
+  topo=t;selected=null
+  const dark=isDark()
+  nodes=new vis.DataSet(t.nodes.map(n=>({id:n.id,label:'<b>'+n.id+'</b>\n<code>'+n.prefix+'</code>',shape:'box',margin:{top:11,bottom:11,left:16,right:16},shapeProperties:{borderRadius:6},shadow:{enabled:true,size:10,x:0,y:3,color:dark?'rgba(0,0,0,.45)':'rgba(16,24,40,.13)'},...nodeStyle('idle')})))
+  edges=new vis.DataSet(t.edges.map(e=>edgeData(e)))
+  const fixed=isSample(t)
+  if(fixed)nodes.update(t.nodes.map(n=>({id:n.id,x:SAMPLE_POS[n.id][0],y:SAMPLE_POS[n.id][1]})))
+  if(network)network.destroy()
+  network=new vis.Network($('net'),{nodes,edges},{
+    physics:fixed?false:{solver:'barnesHut',barnesHut:{gravitationalConstant:-5000,springLength:170,springConstant:.04,avoidOverlap:.6},stabilization:{iterations:300}},
+    interaction:{hover:true,tooltipDelay:200,zoomView:true},
+    edges:{selectionWidth:0,hoverWidth:0.5,chosen:false},
+    nodes:{chosen:false}
+  })
+  if(fixed){setTimeout(()=>network.fit({animation:false}),0)}
+  else network.once('stabilizationIterationsDone',()=>{
+    network.setOptions({physics:false})
+    // stretch the layout to the canvas shape so the diagram uses the full width
+    const ids=t.nodes.map(n=>n.id),p=network.getPositions(ids),xs=ids.map(i=>p[i].x),ys=ids.map(i=>p[i].y)
+    const w=Math.max(...xs)-Math.min(...xs)||1,h=Math.max(...ys)-Math.min(...ys)||1,box=$('net').getBoundingClientRect()
+    const f=Math.min(2.4,Math.max(1,(box.width/box.height)*0.85*h/w)),cx=(Math.max(...xs)+Math.min(...xs))/2
+    ids.forEach(i=>network.moveNode(i,cx+(p[i].x-cx)*f,p[i].y))
+    network.fit({animation:{duration:300}})
+  })
+  network.on('click',onClick)
+  network.on('hoverNode',()=>$('net').style.cursor='pointer')
+  network.on('blurNode',()=>$('net').style.cursor='default')
+  network.on('hoverEdge',()=>$('net').style.cursor='pointer')
+  network.on('blurEdge',()=>$('net').style.cursor='default')
+  network.on('afterDrawing',drawToken)
+  updateChrome()
+}
+function fitView(){if(network)network.fit({animation:{duration:300}})}
+function updateEdges(t){
+  t.edges.forEach(e=>edges.update(edgeData(e)))
+  ;(t.te||[]).forEach(lsp=>{
+    for(let i=0;i<lsp.path.length-1;i++){
+      const e=t.edges.find(x=>edgeId(x.from,x.to)===edgeId(lsp.path[i],lsp.path[i+1]))
+      if(e&&!e.failed)edges.update(edgeData(e,{color:{color:css('--orange')},width:3.5}))
+    }
+  })
+}
+function updateChrome(){
+  $('k-routers').textContent=topo.nodes.length
+  $('k-links').textContent=topo.edges.filter(e=>!e.failed).length
+  $('k-ldp').textContent=topo.ldp_messages??'-'
+  renderTimeline()
+  const f=topo.edges.filter(e=>e.failed)
+  $('failedRow').innerHTML=f.length?'<span>Failed links, click to restore:</span>'+f.map(e=>'<button class="chip-x" onclick="restoreLink(\''+e.from+'\',\''+e.to+'\')">'+e.from+' to '+e.to+'<i>&times;</i></button>').join(''):'No failed links. Click a link in the diagram to simulate a failure.'
+}
+function fillSelects(t){
+  const o=t.nodes.map(n=>'<option>'+n.id+'</option>').join('')
+  $('src').innerHTML=o;$('dst').innerHTML=o
+  $('src').selectedIndex=0;$('dst').selectedIndex=t.nodes.length-1
+}
+
+/* ---------- packet token drawn on the canvas ---------- */
+function drawToken(ctx){
+  if(!token)return
+  const text=token.text
+  ctx.save()
+  ctx.font='600 13px "JetBrains Mono",monospace'
+  const w=ctx.measureText(text).width+30,h=26,x=token.x-w/2,y=token.y-h/2-44,notch=10
+  ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=10;ctx.shadowOffsetY=3
+  ctx.fillStyle=token.kind==='label'?css('--violet'):css('--tag-ip')
+  ctx.beginPath()
+  ctx.moveTo(x+notch,y);ctx.lineTo(x+w-5,y);ctx.quadraticCurveTo(x+w,y,x+w,y+5)
+  ctx.lineTo(x+w,y+h-5);ctx.quadraticCurveTo(x+w,y+h,x+w-5,y+h);ctx.lineTo(x+notch,y+h);ctx.lineTo(x,y+h/2);ctx.closePath()
+  ctx.fill()
+  ctx.shadowColor='transparent'
+  ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.arc(x+notch+1,y+h/2,2.4,0,6.3);ctx.fill()
+  ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(text,x+notch+9,y+h/2+1)
+  ctx.restore()
+}
+function tween(a,b,tk,ms){
+  return new Promise(res=>{
+    const p=network.getPositions([a,b]),A=p[a],B=p[b],t0=performance.now(),id=runId
+    function step(now){
+      if(id!==runId){res();return}
+      let k=Math.min(1,(now-t0)/ms);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2
+      token={x:A.x+(B.x-A.x)*k,y:A.y+(B.y-A.y)*k,kind:tk.kind,text:tk.text}
+      network.redraw()
+      if(now-t0<ms)requestAnimationFrame(step);else res()
+    }
+    requestAnimationFrame(step)
+  })
+}
+function placeToken(id,tk){const p=network.getPositions([id])[id];token={x:p.x,y:p.y,kind:tk.kind,text:tk.text};network.redraw()}
+function resetVisuals(){
+  token=null
+  if(!nodes)return
+  topo.nodes.forEach(n=>setNode(n.id,n.id===selected?'selected':'idle'))
+  updateEdges(topo)
+  network.redraw()
+}
+function clearRun(){runId++;resetVisuals();document.querySelectorAll('tr.pending,tr.active').forEach(r=>r.classList.remove('pending','active'))}
+
+/* ---------- interaction ---------- */
+function onClick(p){
+  if(p.nodes.length){showRouter(p.nodes[0])}
+  else if(p.edges.length){toggleLink(p.edges[0])}
+  else{clearRun()}
+}
+async function showRouter(name){
+  const r=await api('/api/router/'+name)
+  if(r.error){fail(r.error);return}
+  if(selected&&selected!==name)setNode(selected,'idle')
+  selected=name;setNode(name,'selected')
+  routerCache=r;renderRouter()
+}
+function renderRouter(){
+  const r=routerCache;if(!r)return
+  const subs=[['routing','Routing'],['lfib','LFIB'],['ftn','FTN']]
+  let h='<div class="rhead"><b>'+r.name+'</b><code>owns '+r.prefix+'</code></div>'
+  h+='<div class="subtabs" role="tablist">'+subs.map(s=>'<button role="tab" aria-selected="'+(subtab===s[0])+'" onclick="subtab=\''+s[0]+'\';renderRouter()">'+s[1]+'</button>').join('')+'</div>'
+  if(subtab==='routing'){
+    h+=tbl(['Prefix','Next hop','Cost','Local label'],r.routing_table.map(x=>R(['<span class="mono">'+x.fec+'</span>',x.next_hop?x.next_hop:'<span class="badge b-ok">local</span>',x.cost,tag(r.local_labels[x.fec])])),[2])
+    h+='<p class="cap">Dijkstra picks the next hop. The local label is what this router asks neighbours to use when they send it traffic for that prefix.</p>'
+  }else if(subtab==='lfib'){
+    h+=r.lfib.length?tbl(['In','Action','Out','Next hop','FEC'],r.lfib.map(x=>R([tag(x.in_label),act(x.action),tag(x.out_label),x.next_hop,'<span class="mono">'+x.fec+'</span>']))):'<div class="empty">No label entries on this router.</div>'
+    h+='<p class="cap">The label table. A packet arriving with the In label is swapped or popped and sent on, with no IP lookup.</p>'
+  }else{
+    h+=r.ftn.length?tbl(['FEC','Action','Label','Next hop'],r.ftn.map(x=>R(['<span class="mono">'+x.fec+'</span>',act(x.action),tag(x.label),x.next_hop]))):'<div class="empty">No ingress entries on this router.</div>'
+    h+='<p class="cap">Used at the ingress only: it maps a destination prefix to the label to push.</p>'
+  }
+  if(r.te&&r.te.length){
+    h+='<p class="cap">Explicit LSP entries on this router (traffic engineering, not the shortest path):</p>'
+    h+=tbl(['LSP','Action','In','Out','Next hop'],r.te.map(x=>R([x.path,act(x.action),tag(x.in_label),tag(x.out_label),x.next_hop||'<span class="dash">-</span>'])))
+  }
+  $('tables').innerHTML=h
+}
+async function toggleLink(id){
+  const parts=id.split('-'),e=topo.edges.find(x=>edgeId(x.from,x.to)===id)
+  await setLink(parts[0],parts[1],!e.failed)
+}
+function restoreLink(a,b){return setLink(a,b,false)}
+async function setLink(a,b,failed){
+  clearRun()
+  const res=await api('/api/link',{a,b,failed,src:$('src').value,dst:$('dst').value})
+  if(res.error){fail(res.error);return}
+  topo=res.topology;updateEdges(topo);updateChrome()
+  await refreshStats()
+  if(selected)showRouter(selected)
+  const msg=(failed?'Failed ':'Restored ')+a+' to '+b+'. LDP re-ran with '+res.stats.ldp_messages+' messages in '+res.stats.ms+' ms.'
+  log(msg,failed?'warn':'ok');toast(msg,failed?'err':'ok')
+}
+
+/* ---------- stats chart ---------- */
+async function refreshStats(){const s=await api('/api/stats');if(s.error){fail(s.error);return};lastStats=s;drawStats(s)}
+function barPath(x,y,w,h,r){
+  if(h<=0)return ''
+  r=Math.min(r,h,w/2)
+  return 'M'+x+','+(y+h)+'L'+x+','+(y+r)+'Q'+x+','+y+' '+(x+r)+','+y+'L'+(x+w-r)+','+y+'Q'+(x+w)+','+y+' '+(x+w)+','+(y+r)+'L'+(x+w)+','+(y+h)+'Z'
+}
+const SERIES=[['Plain IP: IP lookups','--orange','ip_only'],['MPLS: IP lookups','--blue','mpls_ip'],['MPLS: label lookups','--green','mpls_label']]
+function drawStats(s){
+  if(!s.rows.length){
+    $('tiles').innerHTML='';$('statsinfo').textContent='No reachable router pairs in this network.'
+    $('statschart').innerHTML='';$('statstable').innerHTML='';return
+  }
+  $('tiles').innerHTML='<div class="tile"><b>'+s.ip_replaced_pct+'%</b><span>of IP lookups replaced by label lookups</span></div><div class="tile"><b>'+s.avg_hops+'</b><span>average path, in hops</span></div><div class="tile"><b>'+s.pairs+'</b><span>reachable pairs'+(s.unreachable?', '+s.unreachable+' unreachable':'')+'</span></div>'
+  const t=s.totals
+  $('statsinfo').textContent='Every router pair sends one packet in each mode. Over all '+s.pairs+' pairs, plain IP does '+t.ip_only+' IP lookups. MPLS does '+t.mpls_ip+' IP lookups plus '+t.mpls_label+' label lookups.'
+  const W=Math.max(360,Math.round($('statschart').clientWidth||640)),H=280,L=44,B=48,T=14
+  const maxv=Math.max(1,...s.rows.map(r=>Math.max(r.ip_only,r.mpls_ip,r.mpls_label)))
+  const gw=(W-L-10)/s.rows.length,bw=Math.min(gw/4,30),gap=2
+  const y=v=>H-B-(v/maxv)*(H-B-T)
+  let svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Average lookups per packet by path length">'
+  for(let k=0;k<=4;k++){const v=maxv*k/4;svg+='<line class="grid-l" x1="'+L+'" x2="'+(W-6)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text class="ax" x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end">'+(Math.round(v*10)/10)+'</text>'}
+  s.rows.forEach((r,i)=>{
+    const gx=L+i*gw,x0=gx+gw/2-bw*1.5
+    SERIES.forEach((sr,j)=>{const v=r[sr[2]];svg+='<path d="'+barPath(x0+j*bw,y(v),bw-gap,H-B-y(v),4)+'" fill="var('+sr[1]+')"/>'})
+    svg+='<text class="ax" x="'+(gx+gw/2)+'" y="'+(H-B+17)+'" text-anchor="middle">'+r.hops+'</text>'
+    svg+='<rect class="hit" x="'+gx+'" y="'+T+'" width="'+gw+'" height="'+(H-B-T)+'" onmousemove="statTip(event,'+i+')" onmouseleave="statTipHide()"/>'
+  })
+  svg+='<text class="axt" x="'+(L+(W-L)/2)+'" y="'+(H-8)+'" text-anchor="middle">Path length (hops)</text>'
+  svg+='<text class="axt" transform="rotate(-90 12 '+((H-B)/2)+')" x="12" y="'+((H-B)/2)+'" text-anchor="middle">Average lookups per packet</text></svg>'
+  $('statschart').innerHTML=svg+'<div class="tip" id="tip"></div><div class="cl">'+SERIES.map(sr=>'<span><i style="background:var('+sr[1]+')"></i>'+sr[0]+'</span>').join('')+'</div>'
+  $('statstable').innerHTML=tbl(['Hops','Pairs','Plain IP: IP','MPLS: IP','MPLS: label'],s.rows.map(r=>R([r.hops,r.pairs,r.ip_only,r.mpls_ip,r.mpls_label])),[0,1,2,3,4])
+}
+function statTip(ev,i){
+  const r=lastStats.rows[i],tip=$('tip'),box=$('statschart').getBoundingClientRect()
+  tip.innerHTML='<b>'+r.hops+' hop'+(r.hops===1?'':'s')+'</b> ('+r.pairs+' pairs)<br>'+SERIES.map(sr=>'<i style="background:var('+sr[1]+')"></i>'+sr[0]+': <b>'+r[sr[2]]+'</b>').join('<br>')
+  tip.style.left=(ev.clientX-box.left)+'px';tip.style.top=(ev.clientY-box.top-12)+'px';tip.classList.add('on')
+}
+function statTipHide(){const t=$('tip');if(t)t.classList.remove('on')}
+
+/* ---------- packet view ---------- */
+function showShim(h){
+  const el=$('shim')
+  if(!h){el.innerHTML='<span class="note">The 32-bit shim header appears here as the packet moves: Label (20), TC (3), S (1), TTL (8).</span>';return}
+  if(!h.shim){
+    const why=h.action==='pop'?'Label popped. The packet leaves as plain IP.':(h.action==='deliver'?'Delivered as plain IP. No shim header.':(h.action==='ttl-expired'?'Dropped. TTL would hit 0.':'Plain IP forwarding. No shim header on this hop.'))
+    el.innerHTML='<span class="note">'+esc(h.router)+': '+why+'</span>'
+    return
+  }
+  const s=h.shim
+  const box=(cls,val,name,bits)=>'<div class="box '+cls+'"><b>'+val+'</b><span>'+name+' · '+bits+' bits</span></div>'
+  el.innerHTML=box('l',s.label,'Label',20)+box('t',s.tc,'TC',3)+box('s',s.s,'S',1)+box('tt',s.ttl,'TTL',8)+'<span class="note">'+esc(h.router)+' · '+h.action+'</span>'
+}
+function pathLine(list){return (list&&list.length)?list.join(' → '):'unreachable'}
+function renderTimeline(){
+  const rows=(topo&&topo.timeline)||[]
+  if(!rows.length){
+    $('timeline').innerHTML='<div class="empty"><b>No link changes yet</b>Click a link in the diagram to fail it. Click it again, or the red chip, to restore it.</div>'
+    return
+  }
+  $('timeline').innerHTML=tbl(['#','Change','LDP msgs','ms','Watched pair','Path before','Path after'],rows.map((e,i)=>R([
+    i+1,
+    (e.action==='fail'?'Failed ':'Restored ')+e.a+'–'+e.b,
+    e.ldp_messages,e.ms,
+    (e.src&&e.dst)?(e.src+' to '+e.dst):'-',
+    pathLine(e.before_path)+(e.before_cost!=null?' (cost '+e.before_cost+')':''),
+    pathLine(e.after_path)+(e.after_cost!=null?' (cost '+e.after_cost+')':'')+(e.dropped_lsps&&e.dropped_lsps.length?' · LSP dropped':'')
+  ])),[0,2,3])
+}
+function showTrace(r){
+  $('trace').innerHTML=tbl(['#','Router','Lookup','Action','In label','Out label','Next hop','TTL after'],r.hops.map((h,i)=>R([i+1,'<b>'+h.router+'</b>',lk(h.lookup),act(h.action),tag(h.in_label),tag(h.out_label),h.next_hop||'<span class="dash">-</span>',h.ttl],{id:'hop-'+i,cls:'pending'})),[0,7])
+  $('traceCap').hidden=false
+}
+function showResult(res,r){
+  const m=res.mpls,i=res.ip,mx=Math.max(m.ip_lookups,m.label_lookups,i.ip_lookups,1)
+  $('result').hidden=false
+  $('resTop').innerHTML=(r.delivered?'<span class="badge b-ok">Delivered</span>':'<span class="badge b-bad">Dropped</span>')+'<span style="font-size:13px;color:var(--ink-2)">'+(r.delivered?'to <span class="mono">'+res.dst_ip+'</span> at cost <b>'+r.cost+'</b>, '+(r.path.length-1)+' hops':esc(r.reason))+'</span>'
+  $('resPath').innerHTML=r.path.map(p=>'<span class="n">'+p+'</span>').join(ARROW)
+  if(r.te&&r.shortest_path){
+    $('resPath').insertAdjacentHTML('beforeend','<span class="n" style="margin-left:8px;color:var(--ink-3);font-weight:500">shortest '+r.shortest_path.join(' → ')+' cost '+r.shortest_cost+'</span>')
+  }
+  const row=(t,n,c)=>'<div class="bar-row"><span>'+t+'</span><div class="bar-track"><div class="bar-fill" style="width:'+(n/mx*100)+'%;background:var('+c+')"></div></div><b>'+n+'</b></div>'
+  $('cmp').innerHTML=row('MPLS: IP lookups',m.ip_lookups,'--blue')+row('MPLS: label lookups',m.label_lookups,'--green')+row('Plain IP: IP lookups',i.ip_lookups,'--orange')
+}
+function setRow(i,state){
+  document.querySelectorAll('#trace tbody tr').forEach((tr,k)=>{
+    tr.classList.toggle('pending',k>i);tr.classList.toggle('active',k===i&&state==='active')
+  })
+}
+async function animate(r){
+  const id=++runId;resetVisuals()
+  const hopMs=950/speed()
+  const first=r.hops[0]
+  const tkOf=h=>(h.out_label!==null&&h.out_label!==undefined)?{kind:'label',text:'label '+h.out_label}:{kind:'ip',text:'IP packet'}
+  placeToken(first.router,{kind:'ip',text:'IP packet'})
+  for(let i=0;i<r.hops.length;i++){
+    const h=r.hops[i]
+    if(id!==runId)return
+    setRow(i,'active')
+    setNode(h.router,h.action==='ttl-expired'?'bad':(h.action==='deliver'?'good':'active'))
+    showShim(h)
+    if(h.next_hop){
+      const eid=edgeId(h.router,h.next_hop)
+      const lab=(h.out_label!==null&&h.out_label!==undefined)?'label '+h.out_label:(h.action==='pop'?'popped':'IP')
+      edges.update(edgeData(topo.edges.find(e=>edgeId(e.from,e.to)===eid),{color:{color:css('--blue')},width:5,label:lab+'  TTL '+h.ttl}))
+      await sleep(260/speed())
+      if(id!==runId)return
+      await tween(h.router,h.next_hop,tkOf(h),hopMs)
+      if(id!==runId)return
+      setNode(h.router,'visited')
+    }else{await sleep(500/speed())}
+  }
+  const last=r.hops[r.hops.length-1]
+  if(!r.delivered&&last.action!=='ttl-expired'&&r.dropped_at)setNode(r.dropped_at,'bad')
+  setRow(r.hops.length,'done')
+  if(r.delivered){const p=last.router;placeToken(p,{kind:'ip',text:'delivered'})}
+  else if(last.action!=='ttl-expired'&&r.dropped_at){placeToken(r.dropped_at,{kind:'ip',text:'dropped'})}
+  else{placeToken(last.router,{kind:'ip',text:'TTL 0'})}
+}
+function paintUpTo(r,i){
+  resetVisuals()
+  for(let k=0;k<=i;k++){
+    const h=r.hops[k]
+    const last=k===i
+    setNode(h.router,h.action==='ttl-expired'?'bad':(h.action==='deliver'?'good':(last?'active':'visited')))
+    if(h.next_hop&&k<i){
+      const eid=edgeId(h.router,h.next_hop)
+      const lab=(h.out_label!==null&&h.out_label!==undefined)?'label '+h.out_label:(h.action==='pop'?'popped':'IP')
+      edges.update(edgeData(topo.edges.find(e=>edgeId(e.from,e.to)===eid),{color:{color:css('--blue')},width:5,label:lab+'  TTL '+h.ttl}))
+    }
+  }
+  const h=r.hops[i]
+  setRow(i,'active')
+  showShim(h)
+  const tk=(h.out_label!==null&&h.out_label!==undefined)?{kind:'label',text:'label '+h.out_label}:(h.action==='deliver'?{kind:'ip',text:'delivered'}:(h.action==='ttl-expired'?{kind:'ip',text:'TTL 0'}:{kind:'ip',text:'IP packet'}))
+  placeToken(h.router,tk)
+}
+function stepHop(dir){
+  if(!play){toast('Send a packet in Step mode first','err');return}
+  const n=play.hops.length
+  const i=Math.max(0,Math.min(n-1,play.i+dir))
+  if(i===play.i&&dir!==0)return
+  play.i=i
+  paintUpTo(play,i)
+}
+async function sendPacket(){
+  const m=mode()
+  if(m==='vpn'){
+    const vrf = $('vrfSel') ? $('vrfSel').value : 'RED'
+    const res = await api('/api/vpn/send', {src_pe: $('src').value, vrf: vrf, dst_ip: '192.168.2.5', ttl: $('ttl').value})
+    if(res.error){fail(res.error);return}
+    log(`L3VPN Packet (${vrf} to 192.168.2.5): Outer Transport Label ${res.outer_transport_label}, Inner VPN Label ${res.inner_vpn_label} · Delivered across backbone`,'ok')
+    showTrace(res);setTab('trace')
+    await animate(res)
+    return
+  }
+  const tcVal = $('tcSel') ? $('tcSel').value : 'BEST_EFFORT'
+  const res=await api('/api/send',{src:$('src').value,dst:$('dst').value,ttl:$('ttl').value,traffic_class:tcVal})
+  if(res.error){fail(res.error);return}
+  const r=res[m]
+  const te=r.te?' explicit LSP':' '
+  log('Packet '+$('src').value+' to '+res.dst_ip+' ('+(m==='mpls'?'MPLS':'plain IP')+te.trim()+', TTL '+r.ttl_start+'): '+(r.delivered?'delivered, cost '+r.cost:'dropped, '+r.reason)+(r.te&&r.shortest_path?' · shortest '+r.shortest_path.join('-')+' cost '+r.shortest_cost:''),r.delivered?'ok':'warn')
+  showTrace(r);showResult(res,r);setTab('trace')
+  const step=stepping()
+  $('stepBtns').hidden=!step
+  $('stepHint').hidden=!step
+  if(step){
+    play=r;play.i=0
+    runId++;paintUpTo(r,0)
+    return
+  }
+  play=null
+  await animate(r)
+}
+async function signalRsvp(){
+  const src = $('src').value, dst = $('dst').value
+  const bw = parseFloat($('rsvpBw').value || 20)
+  const tid = parseInt($('rsvpId').value || 101)
+  const ero = $('tepath').value.trim() || null
+  const res = await api('/api/rsvp/create', {tunnel_id: tid, src: src, dst: dst, bandwidth: bw, ero: ero})
+  if(res.error){fail(res.error);return}
+  topo=res.topology;updateEdges(topo);updateChrome()
+  const p = res.result.path.join(' → ')
+  $('teinfo').textContent=`RSVP-TE Tunnel ${tid} signaled via CSPF: ${p} (${bw}M bandwidth reserved). PATH & RESV messages recorded.`
+  log($('teinfo').textContent, 'ok');toast('RSVP-TE Tunnel signaled', 'ok')
+  if(selected)showRouter(selected)
+}
+async function setTe(){
+  const res=await api('/api/te',{path:$('tepath').value})
+  if(res.error){fail(res.error);return}
+  topo=res.topology;updateEdges(topo);updateChrome()
+  $('teinfo').textContent='Forced '+res.forced_path.join(' → ')+' (cost '+res.forced_cost+'). Shortest path is '+res.shortest_path.join(' → ')+' (cost '+res.shortest_cost+'). MPLS from '+res.forced_path[0]+' to '+res.forced_path[res.forced_path.length-1]+' uses the explicit LSP.'
+  log($('teinfo').textContent,'ok');toast('Explicit LSP installed','ok')
+  if(selected)showRouter(selected)
+}
+async function clearTe(){
+  const res=await api('/api/te',{clear:true})
+  if(res.error){fail(res.error);return}
+  topo=res.topology;updateEdges(topo);updateChrome()
+  $('teinfo').textContent='Explicit LSPs cleared. MPLS follows Dijkstra again.'
+  log('Explicit LSPs cleared','ok')
+  if(selected)showRouter(selected)
+}
+async function runLoad(){
+  const res=await api('/api/load',{count:$('loadn').value})
+  if(res.error){fail(res.error);return}
+  $('loadout').innerHTML='<div class="tiles"><div class="tile"><b>'+res.delivered+'</b><span>of '+res.packets+' delivered</span></div><div class="tile"><b>'+res.avg_hops+'</b><span>average hops</span></div><div class="tile"><b>'+res.ip_replaced_pct+'%</b><span>of IP lookups replaced</span></div></div><p class="hint">Per delivered packet: plain IP '+res.avg_ip_only+' IP lookups, MPLS '+res.avg_mpls_ip+' IP lookups and '+res.avg_mpls_label+' label lookups. Load test ignores explicit LSPs so it measures shortest-path forwarding.</p>'
+  log('Load test: '+res.packets+' packets, '+res.delivered+' delivered, '+res.ip_replaced_pct+'% of IP lookups replaced','ok')
+}
+addEventListener('keydown',e=>{
+  const tag=(e.target.tagName||'').toLowerCase()
+  if(tag==='input'||tag==='textarea'||tag==='select'){
+    if(e.key==='Enter'&&e.target.id==='tepath'){e.preventDefault();setTe()}
+    return
+  }
+  if(e.key==='Enter'){e.preventDefault();sendPacket()}
+  else if(e.key===' '){e.preventDefault();if(stepping())stepHop(e.shiftKey?-1:1)}
+})
+
+/* ---------- traceroute ---------- */
+async function runTraceroute(){
+  const res=await api('/api/traceroute',{src:$('src').value,dst:$('dst').value,mode:mode()})
+  if(res.error){fail(res.error);return}
+  const stat=p=>p.status==='expired'?'<span class="badge b-bad">TTL expired</span>':(p.status==='reached'?'<span class="badge b-ok">Reached</span>':'<span class="badge b-bad">Failed</span>')
+  const msg=p=>p.status==='expired'?'Dropped at '+p.router+', which sent "time exceeded" back':(p.status==='reached'?'Reached the destination':esc(p.reason))
+  $('ttlout').innerHTML=tbl(['Probe TTL','Ended at','Result','What happened'],res.probes.map((p,i)=>R([p.ttl,'<b>'+p.router+'</b>',stat(p),msg(p)],{id:'probe-'+i,cls:'pending'})),[0])
+  setTab('ttl')
+  log('Traceroute '+$('src').value+' to '+res.dst_ip+' ('+(mode()==='mpls'?'MPLS':'plain IP')+'): '+res.probes.length+' probes','info')
+  const id=++runId
+  for(let k=0;k<res.probes.length;k++){
+    const p=res.probes[k]
+    if(id!==runId)return
+    document.querySelectorAll('#ttlout tbody tr').forEach((tr,j)=>{tr.classList.toggle('pending',j>k);tr.classList.toggle('active',j===k)})
+    resetVisuals();runId=id
+    placeToken(p.path[0],{kind:'ip',text:'TTL '+p.ttl})
+    for(let i=0;i<p.path.length;i++){
+      if(id!==runId)return
+      setNode(p.path[i],'visited')
+      if(i>0){
+        edges.update(edgeData(topo.edges.find(e=>edgeId(e.from,e.to)===edgeId(p.path[i-1],p.path[i])),{color:{color:css('--blue')},width:5}))
+      }
+      if(i<p.path.length-1){await tween(p.path[i],p.path[i+1],{kind:'ip',text:'TTL '+p.ttl},420/speed());if(id!==runId)return}
+    }
+    setNode(p.path[p.path.length-1],p.status==='reached'?'good':'bad')
+    await sleep(650/speed())
+  }
+}
+
+/* ---------- generate / reset / init ---------- */
+function syncLinks(){
+  const n=parseInt($('nr').value)||2,lo=n-1,hi=n*(n-1)/2
+  const m=parseInt($('nl').value)||lo
+  $('nl').value=Math.min(Math.max(m,lo),hi)
+  $('hint').textContent='For '+n+' routers, links must be between '+lo+' and '+hi+'. The same seed gives the same network.'
+}
+function newTopology(t){
+  runId++;token=null;draw(t);fillSelects(t)
+  $('trace').innerHTML='<div class="empty"><b>No packet sent yet</b>Choose a source and destination, then press Send packet.</div>'
+  $('traceCap').hidden=true;$('result').hidden=true
+  $('ttlout').innerHTML='<div class="empty"><b>No traceroute yet</b>Press Traceroute in the Send a packet card.</div>'
+  $('tables').innerHTML='<div class="empty"><b>Pick a router</b>Click any router in the network to see its routing table, label table and ingress table.</div>'
+  routerCache=null;play=null;showShim(null);$('loadout').innerHTML=''
+  if($('teinfo'))$('teinfo').textContent='An explicit LSP overrides Dijkstra for MPLS packets from the first router to the last. Plain IP still follows the shortest path.'
+}
+async function generate(){
+  const res=await api('/api/generate',{routers:$('nr').value,links:$('nl').value,seed:$('seed').value})
+  if(res.error){fail(res.error);return}
+  newTopology(res.topology);await refreshStats()
+  log('Generated '+res.topology.nodes.length+' routers and '+res.topology.edges.length+' links with seed '+res.seed+'. Type this seed to get the same network again.','ok')
+  toast('Network generated. Seed '+res.seed,'ok')
+}
+async function resetNet(){
+  const t=await api('/api/reset',{})
+  if(t.error){fail(t.error);return}
+  newTopology(t);await refreshStats();log('Sample network loaded','ok')
+}
+async function init(){
+  const t=await api('/api/topology')
+  if(t.error)return
+  draw(t);fillSelects(t);syncLinks();await refreshStats();log('Network loaded: '+t.nodes.length+' routers, '+t.edges.length+' links','ok')
+}
+addEventListener('resize',()=>{if(lastStats&&$('p-stats').classList.contains('on'))drawStats(lastStats)})
+init()
+</script>
+</body>
+</html>

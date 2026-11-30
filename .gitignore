@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+/plan
+/node_modules
+qa_results.json
+package-lock.json

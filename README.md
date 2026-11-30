@@ -1,143 +1,119 @@
-# MPLS Demonstration & Simulation (Version 2)
+# MPLS Demonstration & Simulation
 
-An interactive, educational network simulator comparing traditional IP Routing (Hop-by-Hop Longest Prefix Match) and MPLS (Multi-Protocol Label Switching).
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/flask-web%20dashboard-black)](https://flask.palletsprojects.com/)
+[![Tests](https://img.shields.io/badge/tests-38%20passed-brightgreen)](tests/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)]
 
-The project demonstrates core concepts of MPLS, including RFC 3032 32-bit Shim Header encoding, LDP (Label Distribution Protocol), PHP (Penultimate Hop Popping), label operations (push, swap, pop), RSVP-TE with CSPF bandwidth constraint routing, MPLS L3VPN multi-tenancy (RFC 4364), Quality of Service (QoS / EXP bits), dynamic link failure rerouting, TTL expiration, and lookup overhead comparisons.
+An interactive network simulator that compares traditional IP routing (hop-by-hop longest prefix match) with MPLS (Multi-Protocol Label Switching) — with a Flask dashboard for step-by-step packet playback.
 
-Current Status: Version 2 Complete and Fully Functional. All 36 automated unit tests pass.
+## Features
 
----
+| Area | What it does |
+|---|---|
+| Dual forwarding engine | IP (LPM at every hop) vs MPLS (push / swap / pop, PHP with `IMPLICIT_NULL` label 3) |
+| RFC 3032 shim header | 32-bit header: Label (20 bits), TC/EXP (3 bits), Bottom of Stack (1 bit), TTL (8 bits); `to_int` / `from_int` packing |
+| LDP | Label distribution and LFIB lookups |
+| RSVP-TE + CSPF | Bandwidth-constrained path computation, PATH/RESV signalling, call admission control, teardown |
+| MPLS L3VPN (RFC 4364) | VRFs, route distinguishers / route targets, MP-BGP simulation, two-label stack, customer isolation over overlapping subnets |
+| QoS / EXP bits | Voice (EXP 5), Video (EXP 4), Best Effort (EXP 0); strict-priority queueing, preemption, tail drop |
+| Failure handling | Dynamic link failure, rerouting, restore, TTL expiry |
+| Dashboard | Hop-by-hop playback (forward/back), live shim-header inspector, bulk load test, traceroute |
 
-## Key Features
+## Quick start
 
-### 1. Dual Forwarding Engine
-* Traditional IP Forwarding: Demonstrates longest prefix matching (LPM) at every intermediate router.
-* MPLS Forwarding: Demonstrates ingress label push, core label swapping via LFIB, and penultimate hop popping (PHP) using IMPLICIT_NULL (label 3).
+```bash
+git clone https://github.com/moazamdepar/MPLS-Demonstration.git
+cd MPLS-Demonstration
 
-### 2. RFC 3032 32-bit MPLS Shim Header
-* Implements the formal 32-bit shim header structure: Label (20 bits), Traffic Class / EXP (3 bits), Bottom of Stack S (1 bit), and TTL (8 bits).
-* Bitwise packing (to_int) and unpacking (from_int) with hex representation export.
-
-### 3. RSVP-TE and CSPF Bandwidth Signaling
-* Link Bandwidth Tracking: Links track total capacity and reserved bandwidth.
-* CSPF (Constrained Shortest Path First): Automatically prunes links with insufficient available bandwidth before running shortest path calculations.
-* Signaling Protocol: Simulates downstream PATH messages and upstream RESV messages allocating labels and locking bandwidth.
-* Call Admission Control (CAC): Rejects tunnels when network bandwidth is exhausted.
-
-### 4. MPLS L3VPN Multi-Tenancy (RFC 4364)
-* Multi-Tenancy: Customer RED and Customer BLUE use overlapping private IP subnets (such as 192.168.1.0/24) without interference.
-* VRF (Virtual Routing and Forwarding): Dedicated virtual routing tables on Provider Edge (PE) routers.
-* Route Distinguishers (RD) and Route Targets (RT): Translates IPv4 into 96-bit VPN-IPv4 addresses and distributes routes via MP-BGP simulation.
-* Two-Level Label Stack: Ingress pushes an inner VPN label (S=1) and an outer transport label (S=0). Core routers only swap the outer transport label, while egress PEs demultiplex by inner label into customer VRFs.
-
-### 5. Quality of Service (QoS / EXP Bits)
-* DiffServ traffic classification: VOICE (EXP 5 - Expedited Forwarding Strict Priority), VIDEO (EXP 4 - Assured Forwarding), and BEST_EFFORT (EXP 0 - Best Effort).
-* Strict Priority queue scheduling and buffer congestion simulation with low-priority preemption and tail drop.
-
-### 6. Interactive Visualization and Animation
-* Step-by-Step Playback: Walk forward (Next or Space) and backward (Back or Shift+Space) through packet hops.
-* Live Shim Header Inspector: Displays label, TC, S, and TTL updates at each hop.
-* Bulk Load Test Generator: Simulates random packet flows to measure lookup replacement statistics.
-
----
-
-## Project Structure
-
-```text
-MPLS-Demonstration/
-├── engine/                 # Core network simulation engine
-│   ├── models.py           # MPLSHeader, Packet, Router, Queue, and RSVPTunnel models
-│   ├── network.py          # Routing, LDP, RSVP-TE, L3VPN forwarding, and failure handling
-│   ├── topology.py         # Sample 6-router topology and random graph generator
-│   └── vpn.py              # VRF models and MP-BGP control plane simulation
-├── dashboard/              # Web-based interactive dashboard
-│   ├── app.py              # Flask backend exposing REST APIs
-│   └── static/             # Frontend assets (index.html, styles, canvas network)
-├── tests/                  # Automated test suite (pytest)
-│   ├── test_engine.py      # Tests for Dijkstra, LDP, LFIB, TTL, and 32-bit shim headers
-│   ├── test_qos.py         # Tests for DiffServ mapping, EXP bits, and priority queueing
-│   ├── test_rsvp.py        # Tests for CSPF, PATH/RESV signaling, CAC, and teardown
-│   └── test_vpn.py         # Tests for VRFs, MP-BGP route targets, and two-label forwarding
-└── requirements.txt        # Python dependencies
-```
-
----
-
-## Getting Started and How to Run
-
-### 1. Prerequisites
-
-Python 3.9 or higher installed on your system.
-
-### 2. Setup Virtual Environment (Recommended)
-
-In PowerShell or Command Prompt:
-
-```powershell
-cd "d:\Semester 5\CN\Project\MPLS-Demonstration"
 python -m venv venv
-.\venv\Scripts\Activate.ps1
-```
-
-### 3. Install Dependencies
-
-Install the required packages from requirements.txt:
-
-```bash
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-```
 
----
-
-## Running the Web Dashboard
-
-Start the Flask development server:
-
-```bash
 python dashboard/app.py
 ```
 
-Open your browser and navigate to:
-```text
-http://127.0.0.1:5000/
+Open http://127.0.0.1:5000/
+
+Set a custom port with the `PORT` environment variable:
+
+```bash
+PORT=8080 python dashboard/app.py
 ```
 
-### Dashboard Workflows to Try
+## Try it in the dashboard
 
-1. Normal MPLS vs Plain IP Forwarding:
-   * Select a source and destination router.
-   * Choose Forwarding Mode (MPLS or Plain IP).
-   * Click Send Packet and view the hop-by-hop lookup comparison.
+1. **MPLS vs plain IP** — pick a source and destination router, choose a forwarding mode, click *Send Packet* and compare hop-by-hop lookups.
+2. **QoS** — pick a traffic class (Voice / Video / Best Effort) and watch the TC value (5 / 4 / 0) in the live shim-header widget.
+3. **Step-by-step animation** — switch Animation to *Step* and walk hops with Next / Back (or Space).
+4. **RSVP-TE** — enter a bandwidth requirement (e.g. 20 Mbps) and a tunnel ID, then *Signal RSVP-TE (CSPF)* to compute the constrained path and lock link capacity.
+5. **L3VPN** — choose forwarding mode *L3VPN*, pick customer RED or BLUE, send to `192.168.2.5`. Two labels are pushed (outer transport, inner VPN) and customers stay isolated across overlapping subnets.
 
-2. Quality of Service (QoS / EXP Bits):
-   * Select a Traffic Class (Voice, Video, or Best Effort).
-   * Send the packet and observe the TC value (5, 4, or 0) inside the live 32-bit shim header widget.
+The default topology is a 6-router sample network (R1–R6, 8 links). Use the dashboard's generate option to build a random topology with a seed.
 
-3. Step-by-Step Animation:
-   * Toggle Animation from Play to Step.
-   * Use Next and Back buttons, or press Space on your keyboard, to walk through each router transition.
+## API reference
 
-4. RSVP-TE Traffic Engineering:
-   * Enter a bandwidth requirement (such as 20 Mbps) and Tunnel ID.
-   * Click Signal RSVP-TE (CSPF). The engine computes the constrained path, exchanges PATH/RESV messages, and locks link capacity.
+Base URL: `http://127.0.0.1:5000` (or `$PORT`)
 
-5. MPLS L3VPN Multi-Tenancy:
-   * Select Forwarding Mode: L3VPN.
-   * Choose Customer RED or Customer BLUE.
-   * Send to 192.168.2.5. The engine pushes two labels: an outer transport label and an inner VPN label, preserving complete customer isolation across overlapping subnets.
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/` | Dashboard UI |
+| `GET` | `/api/topology` | Current topology (routers, links) |
+| `GET` | `/api/router/<name>` | Info for one router |
+| `GET` | `/api/stats` | Lookup statistics (MPLS vs IP) |
+| `POST` | `/api/send` | Send a packet, MPLS + IP results (`src`, `dst`, `ttl`, `traffic_class`) |
+| `POST` | `/api/traceroute` | Hop-by-hop probes (`src`, `dst`, `mode`) |
+| `POST` | `/api/generate` | Build a random topology (`routers`, `links`, `seed`) |
+| `POST` | `/api/link` | Fail / restore a link (`a`, `b`, `failed`) |
+| `POST` | `/api/te` | Set / clear an explicit (forced) path |
+| `GET` | `/api/rsvp/tunnels` | List RSVP-TE tunnels |
+| `POST` | `/api/rsvp/create` | Signal an RSVP-TE tunnel (`tunnel_id`, `src`, `dst`, `bandwidth`, `ero`) |
+| `POST` | `/api/rsvp/delete` | Teardown a tunnel (`tunnel_id`) |
+| `GET` | `/api/vpn/vrfs` | List VRFs per router |
+| `POST` | `/api/vpn/send` | Send via L3VPN (`src_pe`, `vrf`, `dst_ip`, `ttl`) |
+| `POST` | `/api/qos/simulate-congestion` | Simulate queue congestion (`counts`, `buffer_size`) |
+| `POST` | `/api/load` | Bulk load test, 1–500 packets (`count`) |
+| `POST` | `/api/reset` | Reset to the sample topology |
 
----
+Example:
 
-## Running Automated Tests
+```bash
+curl -X POST http://127.0.0.1:5000/api/send \
+  -H 'Content-Type: application/json' \
+  -d '{"src": "R1", "dst": "R4", "ttl": 64, "traffic_class": "BEST_EFFORT"}'
+```
 
-Run the entire test suite (all 36 tests):
+## Project structure
+
+```text
+MPLS-Demonstration/
+├── engine/
+│   ├── models.py      # MPLSHeader, Packet, Router, Queue, RSVPTunnel
+│   ├── network.py     # Routing, LDP, RSVP-TE, L3VPN forwarding, failure handling
+│   ├── topology.py    # 6-router sample topology + random graph generator
+│   └── vpn.py         # VRF models + MP-BGP control-plane simulation
+├── dashboard/
+│   ├── app.py         # Flask backend, REST API
+│   └── static/
+│       └── index.html # Frontend (canvas network, playback, shim inspector)
+├── tests/
+│   ├── test_engine.py    # Dijkstra, LDP, LFIB, TTL, shim header
+│   ├── test_qos.py       # DiffServ mapping, EXP bits, priority queueing
+│   ├── test_rsvp.py      # CSPF, PATH/RESV, CAC, teardown
+│   ├── test_vpn.py       # VRFs, MP-BGP route targets, two-label forwarding
+│   └── test_dashboard.py # UI serving + API endpoints
+├── run_qa_audit.js    # Playwright browser QA audit (optional)
+└── requirements.txt   # flask, networkx, matplotlib, pytest
+```
+
+## Tests
 
 ```bash
 python -m pytest
 ```
 
----
+38 tests, all passing (verified 1 Dec 2026).
 
 ## License
 
-This project is licensed under the MIT License.
+MIT
